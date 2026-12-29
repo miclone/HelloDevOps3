@@ -13,6 +13,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
 WORKDIR /app
 COPY --from=build /app/publish .
 
+ENV ASPNETCORE_HTTP_PORTS="8080;8081;8082"
 EXPOSE 8080 8081 8082
 USER $APP_UID
 ENTRYPOINT ["dotnet", "HelloDevOps3.Api.dll"]
