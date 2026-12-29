@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+    build-and-test:
+        name: Build and Test
+        runs-on: ubuntu-latest
+    
+        steps:
+            - name: check out code
+              uses: actions/checkout@v7
+
+            - name: Set up .NET 11
+              uses: actions/setup-dotnet@v6
+              with:
+                dotnet-version: '11.0.x'
+
+            - name: restore dependencies
+              run: dotnet restore
+
+            - name: build
+              run: dotnet build --no-restore --configuration Release
+
+            - name: test
+              run: dotnet test --no-build --configuration Release
+              
