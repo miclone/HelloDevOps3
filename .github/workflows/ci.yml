@@ -30,4 +30,27 @@ jobs:
 
             - name: test
               run: dotnet test --no-build --configuration Release
-              
+
+    docker:
+        name: Build Docker Image
+        needs: build-and-test
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: check out code
+              uses: actions/checkout@v7
+
+            - name: Build image
+              run: docker build -t hellodevops3:ci .
+
+            - name: Smoke test the container
+              run: |
+                docker run -d --name app -p 8080:8080 -p 8081:8081 -p 8082:8082 hellodevops3:ci
+                for p in 8080 8081 8082; do
+                  if ! curl -fs --retry 30 --retry-delay 1 --retry-all-errors http://localhost:$p/health; then
+                    echo "Port $p did not become healthy"
+                    docker logs app
+                    exit 1
+                  fi
+                  echo " - port $p is healthy"
+                done
