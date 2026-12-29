@@ -10,3 +10,4 @@ app.MapGet("/health", () => Results.Ok(new { status = "healthy" }));
 app.MapGet("/greet/{name}", (string name) => Greeter.Greet(name));
 
 app.Run();
+this will not compile
