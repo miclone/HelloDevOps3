@@ -54,3 +54,52 @@ jobs:
                   fi
                   echo " - port $p is healthy"
                 done
+
+    deploy:
+        name: Deploy to Azure
+        needs: docker
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        permissions:
+            id-token: write
+            contents: read
+        concurrency:
+            group: deploy-azure
+        env:
+            RG: hellodevops3-rg
+            APP: hello3
+            IMAGE: ${{ vars.ACR_NAME }}.azurecr.io/hellodevops3:${{ github.sha }}
+
+        steps:
+            - name: check out code
+              uses: actions/checkout@v7
+
+            - name: Sign in to Azure
+              uses: azure/login@v3
+              with:
+                client-id: ${{ vars.AZURE_CLIENT_ID }}
+                tenant-id: ${{ vars.AZURE_TENANT_ID }}
+                subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+            - name: Build and push image
+              run: |
+                az acr login -n ${{ vars.ACR_NAME }}
+                docker build -t "$IMAGE" .
+                docker push "$IMAGE"
+
+            - name: Deploy
+              run: az containerapp update -g "$RG" -n "$APP" --image "$IMAGE" -o none
+
+            - name: Check the live app
+              run: |
+                for i in $(seq 1 30); do
+                  READY=$(az containerapp show -g "$RG" -n "$APP" --query "properties.latestRevisionName == properties.latestReadyRevisionName" -o json)
+                  if [ "$READY" = "true" ]; then
+                    URL=$(az containerapp show -g "$RG" -n "$APP" --query properties.configuration.ingress.fqdn -o tsv)
+                    curl -fsS --retry 10 --retry-delay 3 --retry-all-errors "https://$URL/health"
+                    exit 0
+                  fi
+                  sleep 10
+                done
+                echo "The new version did not become ready"
+                exit 1
